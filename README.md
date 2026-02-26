@@ -121,23 +121,25 @@ Tone patterns are frequency-controlled using PWM.
 ## File Structure
 
 ```
-main.py
-timer.py
-outputs.py
-motion_labels.csv
-model.pkl
-
-sensors/
-mpu_sensor.py
-ultrasonic.py
-
-model/
-train_focus_model.py
-model_inference.py
-
-ui/
-buttons.py
-lcd_display.py
+PEBBLE/
+│
+├── main.py
+├── timer.py
+├── outputs.py
+├── motion_labels.csv
+├── model.pkl
+│
+├── sensors/
+│   ├── mpu_sensor.py
+│   └── ultrasonic.py
+│
+├── model/
+│   ├── train_focus_model.py
+│   └── model_inference.py
+│
+└── ui/
+    ├──buttons.py
+    └── lcd_display.py
 ```
 
 ---
@@ -146,6 +148,7 @@ lcd_display.py
 
 ### Train Model
 ```python3 -m model.train_focus_model --collect```
+
 ```python3 -m model.train_focus_model --train```
 
 
