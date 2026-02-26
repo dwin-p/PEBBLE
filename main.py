@@ -3,7 +3,7 @@
 from collections import deque
 from time import sleep
 
-from sensors.mpu_sensor import collect_window_seconds, make_features
+from sensors.mpu_sensor import collect_window_seconds, make_features, calibrate_flat
 from sensors.ultrasonic import is_present
 from model.model_inference import load_model, predict
 from timer import StudyTimer
@@ -59,6 +59,7 @@ while not is_present():
 
 display("Hello!", "Ready to study")
 happy_beep()
+calibrate_flat()
 sleep(1)
 
 
@@ -195,6 +196,12 @@ while True:
         motion_state = get_motion_state()
         state = motion_state
         allow = (motion_state == "focused")
+        # if motion_state == "distracted":
+        #     distraction_counter += 1
+        # else:
+        #     distraction_counter = 0
+
+        allow = distraction_counter < 2
 
         # Distraction persistence logic
         if state == "distracted":
