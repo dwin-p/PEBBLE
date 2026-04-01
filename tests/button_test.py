@@ -3,8 +3,8 @@ from time import sleep
 
 # Change pins if needed
 BTN_INCREASE_PIN = 17
-BTN_DECREASE_PIN = 27
-BTN_START_PIN = 22
+BTN_DECREASE_PIN = 22
+BTN_START_PIN = 27
 
 btn_increase = Button(BTN_INCREASE_PIN, pull_up=True)
 btn_decrease = Button(BTN_DECREASE_PIN, pull_up=True)

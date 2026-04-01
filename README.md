@@ -1,169 +1,250 @@
-# PEBBLE — Motion-Aware Study Companion (Midterm Project)
+# PEBBLE — Intelligent Study Companion
 
 ## Overview
 
-PEBBLE is a motion-aware desktop companion designed to reinforce focused study behavior.
+PEBBLE is a motion-aware, interactive desk companion designed to support focused study sessions.
 
-The system uses motion sensing and environmental awareness to determine whether a user is actively engaged at their desk. A countdown timer only progresses when the system detects sustained stillness and presence.
+It combines sensor input, machine learning, and real-time feedback to create an environment that encourages attention and discourages distraction. The system acts as both a **study timer** and a **companion interface**, offering multiple modes including assistant, games, and audio interaction.
 
-This project demonstrates a complete edge AI pipeline:
-- Sensor data collection
-- Feature extraction
-- Model training
-- Real-time inference
-- Closed-loop physical feedback
+This project demonstrates a full embedded AI system:
+- Sensor fusion (motion, presence, vision, temperature)
+- Feature extraction and classification
+- Real-time decision making
+- Multi-modal feedback (LED, audio, voice, display)
 
 ---
 
-## Assistive Purpose
+## Key Features
 
-PEBBLE assists with study habit formation by:
+### 🧠 Study Timer (Core System)
+- Timer only progresses when:
+  - User is present at desk
+  - Motion is classified as focused
+- Pauses automatically on:
+  - Distraction
+  - Phone usage
+  - Leaving the desk
 
-- Detecting focused vs. distracted motion patterns
-- Pausing the timer when distraction is detected
-- Pausing when the user leaves the desk
-- Providing visual and audio feedback
+---
 
-The goal is to reinforce productive study sessions through environmental awareness.
+### 👁️ Vision Awareness
+- Detects:
+  - Phone usage (YOLOv8)
+  - User presence/attention
+- Works alongside ultrasonic sensor for robust presence detection
+
+---
+
+### 🎤 Voice Assistant
+- Speech-to-text (Vosk)
+- LLM-powered responses (GPT API)
+- Text-to-speech (Piper)
+- Supports conversational follow-up questions
+
+---
+
+### 🎮 Interactive Modes
+Accessible from the home (companion) screen:
+
+- **Assistant Mode** → Ask questions
+- **Game Mode**
+  - Reaction Game
+  - Simon Says
+- **Music Mode**
+  - Plays tones and melodies using buzzer
+
+---
+
+### 🌡️ Environmental Control
+- Temperature sensor (DHT11)
+- Fan automatically turns on/off based on temperature
+- Hysteresis prevents rapid switching
+
+---
+
+### 🔊 Audio Feedback System
+- PWM buzzer generates:
+  - Alerts
+  - Success tones
+  - Game sounds
+  - Musical effects
+
+---
+
+### 💡 LED Feedback
+- Focused → Green
+- Distracted → Yellow
+- Away → Red
+- AI states:
+  - Listening
+  - Thinking
+  - Speaking
+
+---
+
+### 🧩 Companion Mode (Home Screen)
+- Central navigation system
+- Idle personality phrases
+- Entry point for all modes
 
 ---
 
 ## Hardware Components
 
 - Raspberry Pi
-- MPU6050 (I2C motion sensor)
-- Ultrasonic sensor (presence detection)
+- MPU6050 (motion sensor)
+- Ultrasonic sensor (presence)
+- DHT11 (temperature sensor)
+- Camera (vision detection)
+- USB microphone
+- Speaker
 - 16×2 I2C LCD
-- Push buttons (time setting + start)
-- LEDs (state feedback)
-- Buzzer (completion alert)
-
-### GPIO Pin Mapping
-
-- GPIO17 → Increase time button  
-- GPIO27 → Decrease time button  
-- GPIO22 → Start / Cancel / Shutdown button  
-- GPIO19 → Buzzer (via NPN transistor driver)  
-- I2C (SDA/SCL) → MPU6050 and LCD  
-- GPIO pins → LEDs and Ultrasonic sensor
+- Push buttons (3)
+- LEDs (3)
+- Passive buzzer
+- Relay (fan control)
 
 ---
 
-
 ## System Architecture
 
-Sensors:
-- MPU6050 → motion classification (focused vs distracted)
-- Ultrasonic → presence detection (away override)
+### Inputs
+- Motion (MPU6050)
+- Presence (Ultrasonic + Vision)
+- Temperature (DHT11)
+- Voice (Microphone)
 
-Model:
-A machine learning model was chosen instead of simple thresholds to better distinguish subtle motion patterns such as writing versus distraction.
-- Decision Tree classifier (scikit-learn)
-- Features extracted from 2-second motion windows
-- Trained on labeled motion data
+---
 
-Control Logic:
-- Timer only counts down when:
-  - User is present
-  - Motion state = focused
+### Processing
+- Feature extraction from motion windows
+- Decision Tree classification
+- Vision inference (YOLOv8)
+- State machine (main control loop)
 
-Outputs:
-- LED indicates state (focused / distracted / away / complete)
-- LCD displays timer and state
-- Buzzer signals session completion
+---
+
+### Outputs
+- LCD display (status + UI)
+- LED indicators (state + AI feedback)
+- Buzzer (tones + music)
+- Fan (temperature control)
+- Voice (TTS responses)
 
 ---
 
 ## Machine Learning Pipeline
 
 ### Feature Extraction
-From 2-second motion windows:
+From motion windows:
 - Mean acceleration
-- Standard deviation of acceleration
-- Acceleration range
+- Standard deviation
+- Range
 - Gyroscope statistics
 - Spike count
 
-### Dataset
-- 100 labeled motion windows
-- 60 focused
-- 40 distracted
+### Model
+- Decision Tree (scikit-learn)
+- Trained on labeled motion data
 
 ### Performance
 - Train accuracy: ~0.92
 - Test accuracy: ~0.85
-- Balanced precision and recall across classes
 
-## Control Loop Stability
+---
 
-To prevent rapid state switching:
+## Control Logic
 
-- Motion classification uses a 5-window smoothing buffer.
-- A 3-of-5 majority vote determines focused vs distracted.
-- Distraction alerts only trigger after sustained distraction.
-- Ultrasonic presence overrides motion state.
+To ensure stable behavior:
 
-This ensures stable behavior during typing and writing.
-
-## Emotional Audio Feedback
-
-A passive PWM-controlled buzzer provides expressive tones:
-
-- Greeting tone when presence detected
-- Soft descending tone when user leaves
-- Alert tone for sustained distraction
-- Level-complete fanfare when session finishes
-
-Tone patterns are frequency-controlled using PWM.
+- Motion smoothing (5-sample buffer)
+- Majority voting (3-of-5)
+- Distraction threshold before triggering alerts
+- Presence overrides motion state
+- Fan uses hysteresis (on/off thresholds)
 
 ---
 
 ## File Structure
 
-```
 PEBBLE/
 │
 ├── main.py
-├── timer.py
-├── outputs.py
-├── motion_labels.csv
-├── model.pkl
+├── README.md
+│
+├── ai/
+│ ├── assistant.py
+│ ├── vision.py
+│ └── voice.py
+│
+├── core/
+│ ├── timer.py
+│ ├── phrases.py
+│ └── no.py
 │
 ├── sensors/
-│   ├── mpu_sensor.py
-│   └── ultrasonic.py
+│ ├── mpu_sensor.py
+│ ├── ultrasonic.py
+│ └── dht_sensor.py
 │
-├── model/
-│   ├── train_focus_model.py
-│   └── model_inference.py
+├── outputs/
+│ ├── outputs.py
+│ └── fan_control.py
 │
-└── ui/
-    ├──buttons.py
-    └── lcd_display.py
-```
+├── ui/
+│ ├── buttons.py
+│ └── lcd_display.py
+│
+├── games/
+│ └── games.py
+│
+├── models/
+│ ├── model_inference.py
+│ └── train_focus_model.py
+│
+├── tests/
+│ └── (hardware + module tests)
+│
+└── assets/
+└── diagrams
 
 ---
 
 ## How To Run
 
-### Train Model
-```python3 -m model.train_focus_model --collect```
-
-```python3 -m model.train_focus_model --train```
-
-
 ### Run System
 ```python3 main.py```
 
+### Run tests
+```python -m tests.buzzer_test```
 
----
+```python -m tests.fan_test```
 
-## Future Work (Final Project)
+```python -m tests.assistant_test```
 
-Planned extensions:
-- Vision-based distraction detection
-- Audio-based awareness
-- Voice interaction (STT/TTS)
-- Physical movement (servo-based orientation)
-- Emotional lighting feedback
-- Companion personality layer
+### Interaction Controls
+Action	Input
+Start timer / select	Start button
+Navigate options	Increase / Decrease
+Enter Assistant	Hold both buttons
+Enter Games	Hold Increase
+Enter Music	Hold Decrease
+Cancel session	Hold Start
+Shutdown	Hold Start (not in session)
+
+## Future Improvements
+- Servo-based movement / physical interaction
+- Expanded conversational memory
+- More advanced vision tracking
+- Mobile app integration
+- Customizable study profiles
+
+## Summary
+
+PEBBLE is not just a timer, it is a multi-modal intelligent companion that combines sensing, AI, and interaction to actively guide user behavior.
+
+It demonstrates a complete embedded system integrating:
+
+- Machine learning
+- Real-time control
+- Human interaction design

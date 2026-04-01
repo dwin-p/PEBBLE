@@ -1,6 +1,6 @@
 from gpiozero import PWMOutputDevice
 from time import sleep
-from outputs import buzzer, flash_cycle
+from outputs.outputs import buzzer, flash_cycle
 
 
 def play_tone(freq, duration):

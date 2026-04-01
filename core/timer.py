@@ -39,13 +39,15 @@ class StudyTimer:
         """
         if self.remaining_seconds > 0:
             self.running = True
-            self._last_update_time = time()
+            if self._last_update_time is None:
+                self._last_update_time = time()
 
     def pause(self):
         """
         Pause the timer.
         """
         self.running = False
+        self._last_update_time = None
 
     def reset(self):
         """
@@ -72,13 +74,17 @@ class StudyTimer:
             return
 
         current_time = time()
+
+        if self._last_update_time is None:
+            self._last_update_time = current_time
+            return
+
         delta = current_time - self._last_update_time
         self._last_update_time = current_time
 
-        self.remaining_seconds -= delta
+        self.remaining_seconds = max(0, self.remaining_seconds - delta)
 
-        if self.remaining_seconds <= 0:
-            self.remaining_seconds = 0
+        if self.remaining_seconds == 0:
             self.running = False
             self.completed = True
 
@@ -100,3 +106,6 @@ class StudyTimer:
         minutes = total // 60
         seconds = total % 60
         return f"{minutes:02d}:{seconds:02d}"
+
+    def get_remaining_seconds(self):
+        return int(self.remaining_seconds)

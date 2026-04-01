@@ -5,8 +5,8 @@
 # ------------------------
 from gpiozero import PWMOutputDevice
 from time import sleep
-from outputs import buzzer
-import outputs
+from outputs.outputs import buzzer
+import outputs.outputs
 
 def flash_cycle(step_index):
     leds = [led_green, led_yellow, led_red]

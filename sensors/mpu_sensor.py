@@ -5,8 +5,9 @@ import board, busio, adafruit_mpu6050
 import statistics
 
 # Configurable params
-SAMPLE_DELAY = 0.02       # seconds (50 Hz)
-WINDOW_SECONDS = 1.5      # seconds
+SAMPLE_DELAY = 0.05       # seconds (50 Hz)
+WINDOW_SECONDS = 0.4      # seconds
+SPIKE_THRESHOLD = 0.5
 
 # Module state (initialized when needed)
 i2c = None
@@ -19,21 +20,30 @@ def setup_mpu():
     if mpu is not None:
         return
     i2c = busio.I2C(board.SCL, board.SDA)
+    while not i2c.try_lock():
+        pass
+    i2c.unlock()
     mpu = adafruit_mpu6050.MPU6050(i2c)
 
 def read_accel():
     """Return (ax, ay, az) in m/s^2 as floats."""
     if mpu is None:
         setup_mpu()
-    ax, ay, az = mpu.acceleration
-    return float(ax), float(ay), float(az)
+    try:
+        ax, ay, az = mpu.acceleration
+        return float(ax), float(ay), float(az)
+    except Exception:
+        return 0.0, 0.0, 0.0
 
 def read_gyro():
     """Return (gx, gy, gz) in rad/s as floats."""
     if mpu is None:
         setup_mpu()
-    gx, gy, gz = mpu.gyro
-    return float(gx), float(gy), float(gz)
+    try:
+        gx, gy, gz = mpu.gyro
+        return float(gx), float(gy), float(gz)
+    except Exception:
+        return 0.0, 0.0, 0.0
 
 def magnitude(x, y, z):
     return sqrt(x*x + y*y + z*z)
@@ -65,7 +75,9 @@ def collect_window_seconds(seconds=WINDOW_SECONDS, delay=SAMPLE_DELAY):
     acc_mags = []
     gyro_mags = []
     t0 = time()
-    while time() - t0 < seconds:
+    max_samples = 10 # safety cap to prevent infinite loop
+    #while time() - t0 < seconds:
+    while len(acc_mags) < max_samples:
         ax, ay, az = read_accel()
         gx, gy, gz = read_gyro()
         acc_mags.append(magnitude(ax, ay, az))
@@ -85,11 +97,10 @@ def make_features(acc_mags, gyro_mags):
     mean_acc = statistics.mean(acc_mags)
     std_acc = statistics.pstdev(acc_mags) if len(acc_mags) > 1 else 0.0
     max_acc = max(acc_mags); min_acc = min(acc_mags); range_acc = max_acc - min_acc
-    mean_gyro = statistics.mean(gyro_mags)
+    mean_gyro = statistics.mean(gyro_mags) if gyro_mags else 0.0
     std_gyro = statistics.pstdev(gyro_mags) if len(gyro_mags) > 1 else 0.0
-    range_gyro = max(gyro_mags) - min(gyro_mags)
+    range_gyro = (max(gyro_mags) - min(gyro_mags)) if gyro_mags else 0.0
     # spike_count: samples whose deviation from mean exceeds threshold (tunable)
-    SPIKE_THRESHOLD = 0.5
     spike_count = sum(1 for v in acc_mags if abs(v - mean_acc) > SPIKE_THRESHOLD)
     return [mean_acc, std_acc, max_acc, min_acc, range_acc,
             mean_gyro, std_gyro, range_gyro, spike_count]

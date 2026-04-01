@@ -19,7 +19,7 @@ led_yellow = LED(LED_YELLOW_PIN)
 led_red = LED(LED_RED_PIN)
 
 # buzzer = Buzzer(BUZZER_PIN) # Active buzzer (on/off only)
-buzzer = buzzer = PWMOutputDevice(BUZZER_PIN) # Passive buzzer (can do tones)
+buzzer = PWMOutputDevice(BUZZER_PIN) # Passive buzzer (can do tones)
 
 
 def set_led_state(state):
@@ -31,17 +31,38 @@ def set_led_state(state):
     led_yellow.off()
     led_red.off()
 
+    # ALSO stop blinking
+    # led_green.blink(on_time=0, off_time=0)
+    # led_yellow.blink(on_time=0, off_time=0)
+    # led_red.blink(on_time=0, off_time=0)
+
     if state == "focused":
         led_green.on()
 
     elif state == "distracted":
         led_yellow.on()
 
+    elif state == "very_distracted":
+        #led_yellow.blink(on_time=0.2, off_time=0.2)
+        led_yellow.on()
+
     elif state == "away":
         led_red.on()
 
     elif state == "complete":
-        led_green.blink(on_time=0.2, off_time=0.2)
+        #led_green.blink(on_time=0.2, off_time=0.2)
+        led_green.on()
+
+last_led_state = None
+
+def set_led_state_safe(state):
+    global last_led_state
+
+    if state == last_led_state:
+        return
+
+    last_led_state = state
+    set_led_state(state)
 
 def flash_all_leds(times=10, speed=0.1):
     for _ in range(times):
@@ -66,6 +87,40 @@ def flash_cycle():
     led_red.on()
     sleep(0.05)
     led_red.off()
+
+def set_ai_state(state):
+    led_green.off()
+    led_yellow.off()
+    led_red.off()
+
+    # led_green.blink(on_time=0, off_time=0)
+    # led_yellow.blink(on_time=0, off_time=0)
+    # led_red.blink(on_time=0, off_time=0)
+
+    if state == "idle":
+        led_yellow.on()
+
+    elif state == "listening":
+        #led_yellow.blink(on_time=0.2, off_time=0.2)
+        led_yellow.on()
+
+    elif state == "thinking":
+        #led_red.blink(on_time=0.5, off_time=0.5)
+        led_red.on()
+
+    elif state == "speaking":
+        led_green.on()
+
+last_ai_state = None
+
+def set_ai_state_safe(state):
+    global last_ai_state
+
+    if state == last_ai_state:
+        return
+
+    last_ai_state = state
+    set_ai_state(state)
 
 #-----------------------------
 # Buzzer Patterns
@@ -115,6 +170,7 @@ def flash_cycle():
 #-----------------------------
 
 def play_tone(freq, duration):
+    #buzzer.off()
     buzzer.frequency = freq
     buzzer.value = 0.5   # 50% duty cycle
     sleep(duration)
@@ -168,3 +224,52 @@ def melody():
     for n in notes:
         play_tone(n, 0.15)
         sleep(0.05)
+
+def mario_coin():
+    notes = [
+        (1319, 0.08),  # E6
+        (1568, 0.12),  # G6
+    ]
+    for f, d in notes:
+        play_tone(f, d)
+
+def mario_powerup():
+    notes = [523, 659, 784, 1046]
+    for f in notes:
+        play_tone(f, 0.08)
+        sleep(0.02)
+
+def error_sound():
+    play_tone(400, 0.2)
+    sleep(0.05)
+    play_tone(300, 0.3)
+
+def ping():
+    play_tone(1000, 0.05)
+    sleep(0.02)
+    play_tone(1500, 0.1)
+
+def startup_chime():
+    notes = [523, 659, 784]
+    for f in notes:
+        play_tone(f, 0.1)
+        sleep(0.03)
+
+def level_up():
+    notes = [784, 988, 1319]
+    for f in notes:
+        play_tone(f, 0.08)
+        sleep(0.03)
+
+def thinking_sound():
+    for f in range(600, 900, 40):
+        play_tone(f, 0.02)
+
+def idle_bloop():
+    play_tone(700, 0.05)
+
+def victory():
+    notes = [523, 659, 784, 1046, 784]
+    for f in notes:
+        play_tone(f, 0.12)
+        sleep(0.04)

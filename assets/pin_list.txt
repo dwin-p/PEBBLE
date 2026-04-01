@@ -1,0 +1,44 @@
+
+3v3 Power1 - mpu/imu (rail)
+GPIO 2 (I2C1 SDA)3 - lcd, mpu
+GPIO 3 (I2C1 SCL)5 - led, mpu
+GPIO 4 (GPCLK0)7 - 
+Ground9 - ground rail
+GPIO 1711 - green button
+GPIO 2713 - yellow button
+GPIO 2215 - red button
+3v3 Power17 -
+GPIO 10 (SPI0 MOSI)19
+GPIO 9 (SPI0 MISO)21
+GPIO 11 (SPI0 SCLK)23
+Ground25 - 
+GPIO 0 (EEPROM SDA)27
+GPIO 529 - green led (resistor)
+GPIO 631 - yellow led (resistor)
+GPIO 13 (PWM1)33 - red led (resistor)
+GPIO 19 (PWM1)35 - buzzer (resistor to transistor)
+GPIO 2637 - temp sensor 
+Ground39 - 
+
+
+5v Power2 - lcd, buzzer, temp sensor, ultrasonic sensor (rail)
+5v Power4 -
+Ground6 - ground rail
+
+GPIO 14 (UART0 TX)8
+GPIO 15 (UART0 RX)10
+GPIO 18 (PWM0)12
+Ground14 - 
+GPIO 2316 - ultrasonic sensor (trig)
+GPIO 2418 - ultrasonic sensor (echo)
+Ground20 -
+GPIO 2522 -
+GPIO 8 (SPI0 CE0)24 -
+GPIO 7 (SPI0 CE1)26 -
+GPIO 1 (EEPROM SCL)28 -
+Ground30 -
+GPIO 12 (PWM0)32 -
+Ground34 -
+GPIO 1636 -
+GPIO 20 (PCM DIN)38 -
+GPIO 21 (PCM DOUT) -
