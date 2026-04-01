@@ -39,15 +39,14 @@ _press_start_times = {
 
 PRESS_DELAY = 0.3  # seconds (short delay to detect hold)
 
-## Updated Logic
-# def _debounced(key):
-#     now = time()
-#     if now - _last_press_times[key] < DEBOUNCE_SEC:
-#         return False
-#     _last_press_times[key] = now
-#     return True
+def _debounced(key):
+    now = time()
+    if now - _last_press_times[key] < DEBOUNCE_SEC:
+        return False
+    _last_press_times[key] = now
+    return True
 
-
+# Updated Logic
 # def start_pressed():
 #     if btn_start.is_pressed:
 #         if _press_start_times["start"] == 0:
