@@ -189,8 +189,8 @@ def run_focus_game(duration=10):
     while success_time < duration:
 
         if monotonic() - last_motion_time > MOTION_INTERVAL:
-                #motion_state = get_motion_state()
-                motion_state = "focused"
+                motion_state = get_motion_state()
+                #motion_state = "focused"
                 last_motion_time = monotonic()
 
         if motion_state == "focused":
@@ -262,7 +262,7 @@ while True:
         display("PEBBLE", "Ready")
 
         # LED = idle companion
-        #set_ai_state_safe("idle")
+        set_ai_state_safe("idle")
         if "idle" != last_ai_state:
             set_ai_state_safe("idle")
             last_ai_state = "idle"
@@ -329,7 +329,7 @@ while True:
 
         if start_pressed():
             display("Listening...", "")
-            #set_ai_state_safe("listening")
+            set_ai_state_safe("listening")
             if "listening" != last_ai_state:
                 set_ai_state_safe("listening")
                 last_ai_state = "listening"
@@ -339,13 +339,13 @@ while True:
 
             ask_question()
 
-            #set_ai_state_safe("speaking")
+            set_ai_state_safe("speaking")
             if "speaking" != last_ai_state:
                 set_ai_state_safe("speaking")
                 last_ai_state = "speaking"
             wait_until_done()
 
-            #set_ai_state_safe("idle")
+            set_ai_state_safe("idle")
             if "idle" != last_ai_state:
                 set_ai_state_safe("idle")
                 last_ai_state = "idle"
@@ -362,7 +362,7 @@ while True:
     if mode == "game":
 
         display("Game", game_options[selected_game])
-        #set_ai_state_safe("idle")
+        set_ai_state_safe("idle")
         if "idle" != last_ai_state:
             set_ai_state_safe("idle")
             last_ai_state = "idle"
@@ -412,7 +412,7 @@ while True:
     if mode == "music":
 
         display("Music", music_options[selected_music])
-        #set_ai_state_safe("idle")
+        set_ai_state_safe("idle")
         if "idle" != last_ai_state:
             set_ai_state_safe("idle")
             last_ai_state = "idle"
@@ -457,6 +457,13 @@ while True:
 
     # -------- SET UP TIMER --------
     if mode == "timer" and not study_running:
+
+        if both_edge:
+            mode = "companion"
+            display("Returning", "home")
+            speak(say("return"))
+            wait_until_done()
+            continue
 
         if increase_pressed():
             selected_minutes += 5
@@ -506,19 +513,19 @@ while True:
             timer.pause()
 
             display("Assistant Mode", "Listening...")
-            #set_ai_state_safe("listening")
+            set_ai_state_safe("listening")
             if "listening" != last_ai_state:
                 set_ai_state_safe("listening")
                 last_ai_state = "listening"
             ask_question()
 
-            #set_ai_state_safe("speaking")
+            set_ai_state_safe("speaking")
             if "speaking" != last_ai_state:
                 set_ai_state_safe("speaking")
                 last_ai_state = "speaking"
             wait_until_done()
 
-            #set_ai_state_safe("idle")
+            set_ai_state_safe("idle")
             if "idle" != last_ai_state:
                 set_ai_state_safe("idle")
                 last_ai_state = "idle"
@@ -539,8 +546,8 @@ while True:
         present = ultra_present or (attention == "engaged")
 
         if present and monotonic() - last_motion_time > MOTION_INTERVAL:
-                #motion_state = get_motion_state()
-                motion_state = "focused"
+                motion_state = get_motion_state()
+                #motion_state = "focused"
                 last_motion_time = monotonic()
 
         if not present:
