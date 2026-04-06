@@ -9,17 +9,32 @@ from threading import Lock
 VOICE_MODEL = "models/en_GB-alan-medium.onnx"
 VOICE_CONFIG = "models/en_GB-alan-medium.onnx.json"
 
-DEVICE_ID = 2
+DEVICE_ID = None
 
 piper = None
 speech_queue = queue.Queue()
 speaking_lock = Lock()
 is_speaking = False
 
+def find_output_device(preferred_names=("USB", "Speaker", "Audio")):
+    devices = sd.query_devices()
+
+    for i, dev in enumerate(devices):
+        if dev['max_output_channels'] > 0:
+            name = dev['name']
+            for keyword in preferred_names:
+                if keyword.lower() in name.lower():
+                    print(f"[AUDIO] Using device {i}: {name}")
+                    return i
+
+    print("[AUDIO] No preferred device found, using default")
+    return None
 
 def init_voice():
-    global piper
+    global piper, DEVICE_ID
     piper = PiperVoice.load(model_path=VOICE_MODEL, config_path=VOICE_CONFIG)
+
+    DEVICE_ID = find_output_device()
 
     threading.Thread(target=_speech_worker, daemon=True).start()
 
@@ -97,8 +112,10 @@ def _speech_worker():
         # ----------------------------
         with speaking_lock:
             is_speaking = True
-        #sd.play(audio, target_sr)
-        sd.play(audio, target_sr, device=DEVICE_ID)
+        if DEVICE_ID is not None:
+            sd.play(audio, target_sr, device=DEVICE_ID)
+        else:
+            sd.play(audio, target_sr)
         sd.wait()
         with speaking_lock:
             is_speaking = False

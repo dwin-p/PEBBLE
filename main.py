@@ -1,7 +1,10 @@
 # main.py
+from time import sleep
+sleep(5)
 
 from collections import deque
 from time import sleep, monotonic
+from datetime import datetime
 
 from sensors.mpu_sensor import collect_window_seconds, make_features, calibrate_flat
 from sensors.ultrasonic import is_present
@@ -9,11 +12,15 @@ from models.model_inference import load_model, predict
 from core.timer import StudyTimer
 import random
 from ui.buttons import (
-    increase_pressed,
-    decrease_pressed,
-    start_pressed,
-    increase_held,
-    decrease_held,
+    btn_increase,
+    btn_decrease,
+    btn_start,
+    _check_button,
+    # increase_pressed,
+    # decrease_pressed,
+    # start_pressed,
+    # increase_held,
+    # decrease_held,
     start_held,
     both_held,
 )
@@ -39,10 +46,11 @@ from outputs.outputs import (
     victory,
     sweep,
     idle_bloop,
+    SONGS,
 )
 from core.no import secret_melody
 
-from ai.vision import get_vision_state
+from ai.vision import init_vision, get_vision_state
 from ai.voice import init_voice, speak, speaking, wait_until_done
 from core.phrases import say
 
@@ -57,7 +65,28 @@ from outputs.fan_control import init_fan, update_fan_from_temp
 # =====================================================
 # STARTUP SEQUENCE
 # =====================================================
+def startup_sequence():
+    hour = datetime.now().hour
 
+    if 5 <= hour < 12:
+        greeting = "Good morning"
+    elif 12 <= hour < 17:
+        greeting = "Good afternoon"
+    elif 17 <= hour < 22:
+        greeting = "Good evening"
+    else:
+        greeting = "Hello"
+
+    # --- Visual intro ---
+    display("PEBBLE", "Starting...")
+    flash_all_leds(times=1, speed=0.05)
+    melody()
+    sleep(0.3)
+
+    # --- Voice ---
+    speak(f"{greeting}. Ready to begin.")
+    wait_until_done()
+    
 setup_lcd()
 display("PEBBLE", "Initializing...")
 set_led_state_safe("away")
@@ -66,6 +95,7 @@ sleep(1)
 
 init_voice()
 init_assistant()
+init_vision()
 init_fan()
 init_dht()
 
@@ -88,7 +118,8 @@ while not is_present():
     sleep(0.2)
 
 display("Hello!", "Ready to study")
-happy_beep()
+startup_sequence()
+#happy_beep()
 calibrate_flat()
 sleep(1)
 
@@ -110,9 +141,13 @@ phone_lock = 0
 phone_alerted = False
 
 last_present = True
-distraction_counter = 0
+#distraction_counter = 0
 
-motion_state = "distracted"
+motion_bad_counter = 0
+reset_counter = 0
+focus_score = 4
+
+motion_state = "focused"
 
 last_motion_time = 0
 MOTION_INTERVAL = 1.0 # seconds
@@ -132,12 +167,14 @@ last_display = ("", "")
 game_options = ["Reaction", "Simon"]
 selected_game = 0
 
-music_options = ["Ping", "Mario", "Victory", "Sweep"]
+music_options = list(SONGS.keys())
 selected_music = 0
 
 last_vision_time = 0
-VISION_INTERVAL = 2.0 # seconds
+VISION_INTERVAL = 1.0 # seconds
+
 phone = False
+vision_present = False
 attention = "not_engaged"
 
 blink_timer = 0
@@ -185,6 +222,7 @@ def run_focus_game(duration=10):
 
     success_time = 0
     fail_counter = 0
+    warned = False
 
     while success_time < duration:
 
@@ -195,18 +233,24 @@ def run_focus_game(duration=10):
 
         if motion_state == "focused":
             success_time += 1
+            fail_counter = 0
+            warned = False
             display(f"Hold... {success_time}/{duration}", "")
             happy_beep()
             # if success_time in [1, 3, 5, 7, 10]:
             #     speak(f"{success_time}")
-            fail_counter = 0
+            # fail_counter = 0
         else:
             fail_counter += 1
             if fail_counter >= 4:
                 success_time = 0
                 display("Too much motion!", "Try again")
-                sad_beep()
-                speak(say("hold"))
+            
+                if not warned:
+                    sad_beep()
+                    speak(say("hold"))
+                    wait_until_done()
+                    warned = True
 
         sleep(1)
 
@@ -215,16 +259,40 @@ def run_focus_game(duration=10):
     speak(say("success"))
     wait_until_done()
 
+def update_focus_score(motion_state, attention):
+    global focus_score
+
+    score_change = 0
+
+    if motion_state == "focused":
+        score_change += 2
+    else:
+        score_change -= 2
+
+    if attention == "engaged":
+        score_change += 1
+    else:
+        score_change -= 1
+
+    focus_score = max(0, min(8, focus_score + score_change))
+
 # =====================================================
 # MAIN LOOP
 # =====================================================
 
 while True:
 
+    start_event = _check_button(btn_start, "start")
+    increase_event = _check_button(btn_increase, "increase")
+    decrease_event = _check_button(btn_decrease, "decrease")
     # -----------------------------------------
     # LONG PRESS TO EXIT (2 seconds)
     # -----------------------------------------
-    if start_held():
+    current_both = both_held()
+    both_edge = current_both and not last_both
+    last_both = current_both
+    
+    if increase_event == "held" and decrease_event == "held":
 
         if mode == "timer" and study_running:
             # Cancel session
@@ -240,10 +308,6 @@ while True:
             # Full shutdown
             shutdown()
 
-
-    current_both = both_held()
-    both_edge = current_both and not last_both
-    last_both = current_both
 
     if monotonic() - blink_timer > BLINK_INTERVAL:
         blink_timer = monotonic()
@@ -268,7 +332,8 @@ while True:
             last_ai_state = "idle"
 
         # -------- ENTER TIMER --------
-        if start_pressed():
+        #if start_pressed():
+        if start_event == "pressed":
             mode = "timer"
             display("Timer Mode", "Set time")
             speak(say("start"))
@@ -276,7 +341,8 @@ while True:
             continue
 
         # -------- ENTER ASSISTANT --------
-        if both_edge:
+        # if start_held():
+        if start_event == "held":
             mode = "assistant"
             display("Assistant Mode", "Press start")
             speak(say("assistant"))
@@ -291,7 +357,8 @@ while True:
                 idle_bloop()
 
         # -------- ENTER GAMES --------
-        if increase_held():
+        #if increase_held():
+        if increase_event == "held":
             mode = "game"
             display("Game", game_options[selected_game])
             speak(say("game_start"))
@@ -300,7 +367,8 @@ while True:
             continue
 
         # -------- ENTER MUSIC --------
-        if decrease_held():
+        #if decrease_held():
+        if decrease_event == "held":
             mode = "music"
             display("Music", music_options[selected_music])
             speak("Music")
@@ -320,14 +388,15 @@ while True:
 
         display("Assistant Mode", "Press start")
 
-        if both_edge:
+        #if decrease_held():
+        if decrease_event == "held":
             mode = "companion"
             display("Returning", "home")
             speak(say("return"))
             wait_until_done()
             continue
 
-        if start_pressed():
+        if start_event == "pressed":
             display("Listening...", "")
             set_ai_state_safe("listening")
             if "listening" != last_ai_state:
@@ -368,7 +437,7 @@ while True:
             last_ai_state = "idle"
 
         # exit back home
-        if both_edge:
+        if decrease_event == "held":
             mode = "companion"
             display("Returning", "home")
             speak(say("return"))
@@ -377,7 +446,7 @@ while True:
             continue
 
         # cycle forward
-        if increase_pressed():
+        if increase_event == "pressed":
             selected_game = (selected_game + 1) % len(game_options)
             display("Game", game_options[selected_game])
             happy_beep()
@@ -385,7 +454,7 @@ while True:
             continue
 
         # cycle backward
-        if decrease_pressed():
+        if decrease_event == "pressed":
             selected_game = (selected_game - 1) % len(game_options)
             display("Game", game_options[selected_game])
             happy_beep()
@@ -393,7 +462,7 @@ while True:
             continue
 
         # launch selected game
-        if start_pressed():
+        if start_event == "pressed":
             if game_options[selected_game] == "Reaction":
                 run_reaction_game()
             elif game_options[selected_game] == "Simon":
@@ -417,36 +486,59 @@ while True:
             set_ai_state_safe("idle")
             last_ai_state = "idle"
 
-        if both_edge:
+        if decrease_event == "held":
             mode = "companion"
             display("Returning", "home")
             speak(say("return"))
             wait_until_done()
             continue
 
-        if increase_pressed():
+        if increase_event == "pressed":
             selected_music = (selected_music + 1) % len(music_options)
             display("Music", music_options[selected_music])
             happy_beep()
             sleep(0.2)
             continue
 
-        if decrease_pressed():
+        if decrease_event == "pressed":
             selected_music = (selected_music - 1) % len(music_options)
             display("Music", music_options[selected_music])
             happy_beep()
             sleep(0.2)
             continue
 
-        if start_pressed():
-            if music_options[selected_music] == "Ping":
-                ping()
-            elif music_options[selected_music] == "Mario":
-                mario_powerup()
-            elif music_options[selected_music] == "Victory":
-                victory()
-            elif music_options[selected_music] == "Sweep":
-                sweep()
+        if start_event == "pressed":
+            song_name = music_options[selected_music]
+            SONGS[song_name]()
+
+            # if music_options[selected_music] == "Ping":
+            #     ping()
+            # elif music_options[selected_music] == "Mario":
+            #     mario_powerup()
+            # elif music_options[selected_music] == "Victory":
+            #     victory()
+            # elif music_options[selected_music] == "Sweep":
+            #     sweep()
+
+        if start_event == "held":
+            song_name = random.choice(music_options)
+            display("Random", song_name)
+            SONGS[song_name]()
+            sleep(0.2)
+            continue
+
+        if increase_event == "held":
+            song_name = music_options[selected_music]
+            display("Looping", song_name)
+
+            while True:
+                SONGS[song_name]()
+
+                # exit loop if any button pressed
+                if _check_button(btn_start, "start") or \
+                _check_button(btn_increase, "increase") or \
+                _check_button(btn_decrease, "decrease"):
+                    break
 
         sleep(0.2)
         continue
@@ -458,42 +550,40 @@ while True:
     # -------- SET UP TIMER --------
     if mode == "timer" and not study_running:
 
-        if both_edge:
+        if decrease_event == "held":
             mode = "companion"
             display("Returning", "home")
             speak(say("return"))
             wait_until_done()
             continue
 
-        if increase_pressed():
+        if increase_event == "pressed":
             selected_minutes += 5
             sleep(0.2)
 
-        if decrease_pressed():
+        if decrease_event == "pressed":
             selected_minutes = max(5, selected_minutes - 5)
             sleep(0.2)
 
-        if selected_minutes == 100 and both_edge:
+        if selected_minutes == 100 and increase_event == "held" and decrease_event == "held":
             sleep(0.5)  # Short delay to prevent accidental trigger
             display("SECRET MODE", "Activated!")
             speak("Secret mode activated")
             secret_melody(start_held)
             flash_all_leds()
             continue
-            
-        if both_edge and selected_minutes != 100:
-            mode = "companion"
-            display("Returning", "home")
-            speak(say("return"))
-            wait_until_done()
-            continue
 
-        if start_pressed():
+        #if start_pressed():
+        if start_event == "pressed":
             timer.set_minutes(selected_minutes)
             timer.start()
             study_running = True
             completed_announced = False
-            distraction_counter = 0
+            # distraction_counter = 0
+            motion_bad_counter = 0
+            reset_counter = 0
+            focus_score = 4
+            motion_state = "focused"
             display("Session Started!", f"Focus for {selected_minutes} min")
             happy_beep()
             speak(say("start"))
@@ -509,7 +599,7 @@ while True:
     # -------- TIMER RUNNING --------
     if mode == "timer" and study_running:
         
-        if both_edge:
+        if start_event == "held":
             timer.pause()
 
             display("Assistant Mode", "Listening...")
@@ -538,21 +628,40 @@ while True:
             continue
 
         # ---------------- SENSOR + LOGIC ----------------
-        # if monotonic() - last_vision_time > VISION_INTERVAL:
-        #     phone, attention = get_vision_state()
-        #     last_vision_time = monotonic()
+        if monotonic() - last_vision_time > VISION_INTERVAL:
+            phone, vision_present, attention = get_vision_state()
+            last_vision_time = monotonic()
         ultra_present = is_present()
         
-        present = ultra_present or (attention == "engaged")
+        # present = ultra_present or (attention == "engaged")
+        present = ultra_present or vision_present
 
         if present and monotonic() - last_motion_time > MOTION_INTERVAL:
-                motion_state = get_motion_state()
-                #motion_state = "focused"
-                last_motion_time = monotonic()
+                # motion_state = get_motion_state()
+                # #motion_state = "focused"
+                # last_motion_time = monotonic()
+            
+            new_state = get_motion_state()
+
+            # smoothing: require 2 consecutive distracted readings
+            if new_state == "distracted":
+                # distraction_counter += 1
+                motion_bad_counter += 1
+            else:
+                # distraction_counter = max(0, distraction_counter - 1)
+                motion_bad_counter = max(0, motion_bad_counter - 1)
+
+            # motion_state = "distracted" if distraction_counter >= 2 else "focused"
+            motion_state = "distracted" if motion_bad_counter >= 2 else "focused"
+
+            last_motion_time = monotonic()
 
         if not present:
             state = "away"
             allow = False
+            motion_bad_counter = 0
+            reset_counter = 0
+            focus_score = 4
 
             if last_present:
                 display("Where did", "you go?")
@@ -560,7 +669,7 @@ while True:
                 sad_beep()
                 sleep(1)
             
-            distraction_counter = 0
+            # distraction_counter = 0
 
         else:
             # PHONE PRIORITY
@@ -577,31 +686,84 @@ while True:
                     alert_beep()
                     speak(say("phone"))
                     phone_alerted = True
-            
+
+                last_present = present
+                timer.update(allow_countdown=allow)
+                sleep(0.2)
                 continue
             
             if phone_lock == 0:
                 phone_alerted = False
 
-            # MOTION + ATTENTION
-            if motion_state == "focused" and attention == "engaged":
+
+            # MOTION + ATTENTION FUSION
+            # score_change = 0
+
+            # if motion_state == "focused":
+            #     score_change += 2
+            # else:
+            #     score_change -= 2
+
+            # if attention == "engaged":
+            #     score_change += 1
+            # else:
+            #     score_change -= 1
+
+            # focus_score = max(0, min(8, focus_score + score_change))
+
+            update_focus_score(motion_state, attention)
+
+            if focus_score >= 5:
                 state = "focused"
-                distraction_counter = 0
-            else:
+                allow = True
+                reset_counter = 0
+            elif focus_score <= 3:
                 state = "distracted"
-                distraction_counter += 1
+                allow = False
+                reset_counter += 1
 
-            # Only pause after sustained distraction
-            allow = distraction_counter < 2
 
-            if distraction_counter == 3:
+            #  MOTION + ATTENTION
+            # if motion_state == "focused" or attention == "engaged":
+            #     state = "focused"
+            #     allow = True
+            #     reset_counter = 0
+            # else:
+            #     state = "distracted"
+            #     allow = False
+            #     reset_counter += 1
+
+            if reset_counter >= 15:
                 display("Focus Reset", "Required!")
                 alert_beep()
                 speak(say("reset"))
                 wait_until_done()
 
                 run_focus_game()
-                distraction_counter = 0
+                reset_counter = 0
+                motion_bad_counter = 0
+                focus_score = 4
+                motion_state = "focused"
+
+            # OLD MOTION + ATTENTION LOGIC
+            # if motion_state == "focused" and attention == "engaged":
+            #     state = "focused"
+            #     distraction_counter = 0
+            # else:
+            #     state = "distracted"
+            #     #distraction_counter += 1
+
+            # # Only pause after sustained distraction
+            # allow = distraction_counter < 2
+
+            # if distraction_counter >= 5:
+            #     display("Focus Reset", "Required!")
+            #     alert_beep()
+            #     speak(say("reset"))
+            #     wait_until_done()
+
+            #     run_focus_game()
+            #     distraction_counter = 0
 
         last_present = present
 
@@ -621,7 +783,11 @@ while True:
             # RESET SYSTEM
             study_running = False
             selected_minutes = 1
-            distraction_counter = 0
+            # distraction_counter = 0
+            motion_bad_counter = 0
+            reset_counter = 0
+            focus_score = 4
+            motion_state = "focused"
             completed_announced = False
 
             mode = "companion"

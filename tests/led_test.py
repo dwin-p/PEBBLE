@@ -2,9 +2,14 @@ from gpiozero import LED
 from time import sleep
 
 # Change these to match your pins
-LED_GREEN_PIN = 5
-LED_YELLOW_PIN = 6
-LED_RED_PIN = 13   # Only if you're using one
+# LED_GREEN_PIN = 5
+# LED_YELLOW_PIN = 6
+# LED_RED_PIN = 13   # Only if you're using one
+
+LED_GREEN_PIN = 17
+LED_YELLOW_PIN = 27
+LED_RED_PIN = 22   # Only if you're using one
+
 
 led_green = LED(LED_GREEN_PIN)
 led_yellow = LED(LED_YELLOW_PIN)
